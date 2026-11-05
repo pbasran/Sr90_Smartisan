@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RADAR Artisan Control v1.3</title>
+<style>
+:root{--bg:#f5f6f8;--panel:#fff;--text:#1d2430;--muted:#657080;--border:#d9dee6;--accent:#7a2e2e;--ok:#1d6b45;--warn:#8a5a00;--bad:#a22323}
+*{box-sizing:border-box} body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text)}
+header{background:#fff;border-bottom:1px solid var(--border);padding:18px 22px} h1{margin:0 0 4px;font-size:24px} header p{margin:0;color:var(--muted);font-size:13px}
+main{max-width:1500px;margin:auto;padding:16px}.warning{background:#fff4d7;border:1px solid #e4c466;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:13px}
+.toolbar,.actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0} button,.filelabel{background:#fff;border:1px solid var(--border);padding:8px 11px;border-radius:7px;font-weight:600;cursor:pointer}.primary{background:var(--accent);color:#fff;border-color:var(--accent)} input[type=file]{display:none}
+.layout{display:grid;grid-template-columns:minmax(650px,1.25fr) minmax(430px,.75fr);gap:14px}@media(max-width:1100px){.layout{grid-template-columns:1fr}}
+.section{background:var(--panel);border:1px solid var(--border);border-radius:9px;padding:13px;margin-bottom:11px}.section h2{font-size:16px;margin:0 0 9px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 11px}.six{grid-template-columns:repeat(6,minmax(0,1fr))}@media(max-width:760px){.grid,.six{grid-template-columns:1fr 1fr}}
+.field span{display:block;font-size:11px;color:var(--muted);margin-bottom:3px}.field input{width:100%;padding:7px;border:1px solid var(--border);border-radius:5px;font-size:14px}.check{display:flex;align-items:center;gap:7px;min-height:34px;font-size:13px}
+.hint{font-size:11px;color:var(--muted);margin-top:6px}.status{padding:9px;border-radius:7px;white-space:pre-line;font-size:13px}.status.ok{background:#e8f5ee;color:var(--ok);border:1px solid #acd6bd}.status.warn{background:#fff4d7;color:var(--warn);border:1px solid #e4c466}.status.bad{background:#fdeaea;color:var(--bad);border:1px solid #efb4b4}
+table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:5px 6px;border-bottom:1px solid var(--border);text-align:right}th:first-child,td:first-child{text-align:left}
+textarea{width:100%;min-height:300px;background:#111827;color:#dce5f3;border:1px solid var(--border);border-radius:7px;padding:10px;font:11px Menlo,Consolas,monospace}
+svg{width:100%;height:auto;min-width:600px;display:block}.preview{overflow:auto;border:1px solid var(--border);border-radius:7px;background:#fff}
+strong.emph{color:#8a2020}
+</style>
+</head>
+<body>
+<header><h1>RADAR Artisan Control v1.3</h1><p>Calibration-driven dry-run G-code generator with source-reference Y/Z motion testing.</p></header>
+<main>
+<div class="warning">
+<strong>Key v1.3 change:</strong> when <em>Use source reference Y/Z for dry-run motion</em> is enabled,
+the generated G-code directly commands <strong>Y = source_reference_y_machine_mm</strong> for the initial/return position
+and <strong>Z = source_end_height_above_bed_mm</strong> for the raster height. This is a proxy motion test, not a validated live-source mount transform.
+</div>
+
+<div class="toolbar">
+<label class="filelabel" for="fileIn">Load calibration.txt</label><input id="fileIn" type="file" accept=".txt,text/plain">
+<button id="reset">Reset defaults</button><button id="validate">Validate</button>
+<button class="primary" id="saveCal">Export calibration.txt</button>
+</div>
+
+<div class="layout">
+<div>
+<section class="section"><h2>Source dosimetry</h2><div class="grid">
+<label class="field"><span>Reference date</span><input id="reference_date" type="date"></label>
+<label class="field"><span>Dose rate (Gy/s)</span><input id="dose_rate_Gy_per_s" type="number" step="0.000001"></label>
+<label class="field"><span>Dose rate (cGy/s)</span><input id="dose_rate_cGy_per_s" type="number" step="0.001"></label>
+<label class="field"><span>Status</span><input id="dose_rate_status" type="text"></label>
+<label class="check"><input id="decay_correction_applied" type="checkbox"> Decay correction applied</label>
+</div></section>
+
+<section class="section"><h2>Horizontal row doses (Gy)</h2><div class="grid six">
+<label class="field"><span>A</span><input id="row_A_dose_Gy" type="number" step=".1"></label>
+<label class="field"><span>B</span><input id="row_B_dose_Gy" type="number" step=".1"></label>
+<label class="field"><span>C</span><input id="row_C_dose_Gy" type="number" step=".1"></label>
+<label class="field"><span>D</span><input id="row_D_dose_Gy" type="number" step=".1"></label>
+<label class="field"><span>E</span><input id="row_E_dose_Gy" type="number" step=".1"></label>
+<label class="field"><span>F</span><input id="row_F_dose_Gy" type="number" step=".1"></label>
+</div></section>
+
+<section class="section"><h2>Vertical column doses (Gy)</h2><div class="grid six">
+<label class="field"><span>2</span><input id="column_2_dose_Gy" type="number" step=".1"></label>
+<label class="field"><span>3</span><input id="column_3_dose_Gy" type="number" step=".1"></label>
+<label class="field"><span>4</span><input id="column_4_dose_Gy" type="number" step=".1"></label>
+<label class="field"><span>5</span><input id="column_5_dose_Gy" type="number" step=".1"></label>
+<label class="field"><span>6</span><input id="column_6_dose_Gy" type="number" step=".1"></label>
+<label class="field"><span>7</span><input id="column_7_dose_Gy" type="number" step=".1"></label>
+</div></section>
+
+<section class="section"><h2>Raster and plate geometry</h2><div class="grid">
+<label class="field"><span>Sweeps per array</span><input id="sweeps_per_array" type="number" step="1"></label>
+<label class="field"><span>Track offsets, mm</span><input id="raster_track_offsets_mm" type="text"></label>
+<label class="field"><span>Overtravel, mm</span><input id="scan_overtravel_mm" type="number" step=".01"></label>
+<label class="field"><span>Plate rows</span><input id="plate_rows" type="number" step="1"></label>
+<label class="field"><span>Plate columns</span><input id="plate_columns" type="number" step="1"></label>
+<label class="field"><span>Well diameter, mm</span><input id="well_bottom_diameter_mm" type="number" step=".01"></label>
+<label class="field"><span>X pitch, mm</span><input id="well_pitch_x_mm" type="number" step=".01"></label>
+<label class="field"><span>Y pitch, mm</span><input id="well_pitch_y_mm" type="number" step=".01"></label>
+</div></section>
+
+<section class="section"><h2>Plate registration</h2><div class="grid">
+<label class="field"><span>Plate center machine X (mm)</span><input id="plate_center_x_machine_mm" type="number" step=".001"></label>
+<label class="field"><span>Plate center machine Y (mm)</span><input id="plate_center_y_machine_mm" type="number" step=".001"></label>
+<label class="field"><span>Cell plane above bed (mm)</span><input id="cell_plane_height_above_bed_mm" type="number" step=".001"></label>
+</div></section>
+
+<section class="section"><h2>Source reference geometry</h2><div class="grid">
+<label class="field"><span>Source X offset (mm)</span><input id="source_x_offset_mm" type="number" step=".001"></label>
+<label class="field"><span>Source reference Y machine (mm)</span><input id="source_reference_y_machine_mm" type="number" step=".001"></label>
+<label class="field"><span>Source end above bed (mm)</span><input id="source_end_height_above_bed_mm" type="number" step=".001"></label>
+<label class="check"><input id="source_geometry_validated" type="checkbox"> Source geometry validated</label>
+</div></section>
+
+<section class="section"><h2>Dry-run coordinate behavior</h2>
+<div class="grid">
+<label class="check"><input id="dry_run_use_source_reference_geometry" type="checkbox"> <strong>Use source reference Y/Z for dry-run motion</strong></label>
+<label class="check"><input id="dry_run_return_to_source_reference" type="checkbox"> Return to source reference after run</label>
+<label class="field"><span>Legacy nozzle Z if proxy mode OFF (mm)</span><input id="dry_run_nozzle_z_mm" type="number" step=".1"></label>
+<label class="field"><span>Legacy park Z if return OFF (mm)</span><input id="park_z_mm" type="number" step=".1"></label>
+</div>
+<div class="hint">With proxy mode ON, changing Source reference Y or Source end above bed MUST change the generated starting/return Y and raster Z commands.</div>
+</section>
+
+<section class="section"><h2>Motion speeds</h2><div class="grid">
+<label class="field"><span>Initial positioning (mm/min)</span><input id="position_feed_mm_min" type="number" step="1"></label>
+<label class="field"><span>Inter-pass index (mm/min)</span><input id="interpass_feed_mm_min" type="number" step="1"></label>
+<label class="field"><span>Array reposition (mm/min)</span><input id="array_reposition_feed_mm_min" type="number" step="1"></label>
+<label class="field"><span>Z feed (mm/min)</span><input id="z_feed_mm_min" type="number" step="1"></label>
+<label class="field"><span>Max raster speed (mm/s)</span><input id="max_raster_speed_mm_s" type="number" step="1"></label>
+<label class="check"><input id="generate_horizontal" type="checkbox"> Generate horizontal</label>
+<label class="check"><input id="generate_vertical" type="checkbox"> Generate vertical</label>
+</div></section>
+
+<section class="section"><h2>Machine limits</h2><div class="grid">
+<label class="field"><span>X min</span><input id="machine_x_min_mm" type="number"></label>
+<label class="field"><span>X max</span><input id="machine_x_max_mm" type="number"></label>
+<label class="field"><span>Y min</span><input id="machine_y_min_mm" type="number"></label>
+<label class="field"><span>Y max</span><input id="machine_y_max_mm" type="number"></label>
+<label class="field"><span>Z min</span><input id="machine_z_min_mm" type="number"></label>
+<label class="field"><span>Z max</span><input id="machine_z_max_mm" type="number"></label>
+</div></section>
+</div>
+
+<div>
+<section class="section"><h2>Actual commands and validation</h2><div id="status" class="status warn"></div><div id="derived"></div></section>
+<section class="section"><h2>Preview</h2><div class="actions"><button id="prevH">Horizontal</button><button id="prevV">Vertical</button></div><div class="preview"><svg id="svg" viewBox="0 0 760 500"></svg></div></section>
+<section class="section"><h2>Exports</h2><div class="actions">
+<button class="primary" id="gH">Horizontal G-code</button><button class="primary" id="gV">Vertical G-code</button>
+<button id="csvH">Horizontal CSV</button><button id="csvV">Vertical CSV</button>
+</div></section>
+<section class="section"><h2>G-code preview</h2><div class="actions"><button id="showH">Show horizontal</button><button id="showV">Show vertical</button></div><textarea id="code" spellcheck="false"></textarea></section>
+<section class="section"><h2>Timing summary</h2><div id="timing"></div></section>
+</div>
+</div>
+</main>
+
+<script>
+(()=>{
+"use strict";
+const D={
+reference_date:"2026-09-23",dose_rate_cGy_per_s:21.23,dose_rate_Gy_per_s:.2123,dose_rate_status:"provisional_Rahbaran_2025_value",decay_correction_applied:false,
+row_A_dose_Gy:0,row_B_dose_Gy:1,row_C_dose_Gy:2,row_D_dose_Gy:3,row_E_dose_Gy:5,row_F_dose_Gy:8,
+column_2_dose_Gy:0,column_3_dose_Gy:1,column_4_dose_Gy:2,column_5_dose_Gy:3,column_6_dose_Gy:5,column_7_dose_Gy:8,
+sweeps_per_array:4,raster_track_offsets_mm:"-4.5,-1.5,1.5,4.5",
+plate_rows:6,plate_columns:8,well_pitch_x_mm:13.08,well_pitch_y_mm:13.08,well_bottom_diameter_mm:11.05,scan_overtravel_mm:4.10,
+plate_center_x_machine_mm:175,plate_center_y_machine_mm:200,cell_plane_height_above_bed_mm:0,
+source_x_offset_mm:0,source_reference_y_machine_mm:400,source_end_height_above_bed_mm:280,source_geometry_validated:false,
+dry_run_use_source_reference_geometry:true,dry_run_nozzle_z_mm:50,dry_run_return_to_source_reference:true,park_z_mm:80,
+position_feed_mm_min:6000,interpass_feed_mm_min:600,array_reposition_feed_mm_min:1200,z_feed_mm_min:1200,
+machine_x_min_mm:0,machine_x_max_mm:350,machine_y_min_mm:0,machine_y_max_mm:400,machine_z_min_mm:0,machine_z_max_mm:400,max_raster_speed_mm_s:120,
+generate_horizontal:true,generate_vertical:true};
+const bools=new Set(["decay_correction_applied","source_geometry_validated","dry_run_use_source_reference_geometry","dry_run_return_to_source_reference","generate_horizontal","generate_vertical"]);
+const strings=new Set(["reference_date","dose_rate_status","raster_track_offsets_mm"]);
+const $=id=>document.getElementById(id);
+function setForm(o){Object.keys(D).forEach(k=>{const e=$(k);if(!e)return;const v=o[k]!==undefined?o[k]:D[k];if(e.type==="checkbox")e.checked=!!v;else e.value=v});update()}
+function get(){const o={};Object.keys(D).forEach(k=>{const e=$(k);if(!e)return;if(e.type==="checkbox")o[k]=e.checked;else if(strings.has(k))o[k]=e.value;else o[k]=Number(e.value)});return o}
+function ofs(c){return String(c.raster_track_offsets_mm).split(",").map(x=>Number(x.trim())).filter(Number.isFinite)}
+function centers(n,p){return Array.from({length:n},(_,i)=>(i-(n-1)/2)*p)}
+function limits(c,o){const r=c.well_bottom_diameter_mm/2;if(o==="horizontal"){const x=centers(c.plate_columns,c.well_pitch_x_mm);return[Math.min(...x)-r-c.scan_overtravel_mm,Math.max(...x)+r+c.scan_overtravel_mm]}const y=centers(c.plate_rows,c.well_pitch_y_mm);return[Math.min(...y)-r-c.scan_overtravel_mm,Math.max(...y)+r+c.scan_overtravel_mm]}
+function headZ(c){return c.dry_run_use_source_reference_geometry?c.source_end_height_above_bed_mm:c.dry_run_nozzle_z_mm}
+function refY(c){return c.dry_run_use_source_reference_geometry?c.source_reference_y_machine_mm:c.plate_center_y_machine_mm}
+function refX(c){return c.plate_center_x_machine_mm-c.source_x_offset_mm}
+function nozzleXY(x,y,c){return[c.plate_center_x_machine_mm+x-c.source_x_offset_mm,c.plate_center_y_machine_mm+y]}
+function timing(d,c,L){if(!(d>0))return{total:0,per:0,v:0,F:0};const total=d/c.dose_rate_Gy_per_s,per=total/c.sweeps_per_array,v=L/per;return{total,per,v,F:v*60}}
+function rxRows(c){return["A","B","C","D","E","F"].map(x=>[x,c[`row_${x}_dose_Gy`]])}
+function rxCols(c){return[2,3,4,5,6,7].map(x=>[x,c[`column_${x}_dose_Gy`]])}
+function plan(c,o){const O=ofs(c),[a,b]=limits(c,o),L=b-a,out=[];if(o==="horizontal"){const ys=centers(c.plate_rows,c.well_pitch_y_mm);rxRows(c).forEach(([lab,d],ri)=>{if(!(d>0))return;const t=timing(d,c,L);let dir=1;O.forEach((off,i)=>{const y=ys[ri]+off,p0=dir>0?[a,y]:[b,y],p1=dir>0?[b,y]:[a,y];out.push({array:`row_${lab}`,dose:d,sweep:i+1,p0,p1,n0:nozzleXY(...p0,c),n1:nozzleXY(...p1,c),...t});dir*=-1})})}else{const xs=centers(c.plate_columns,c.well_pitch_x_mm);rxCols(c).forEach(([col,d])=>{if(!(d>0))return;const t=timing(d,c,L);let dir=1;O.forEach((off,i)=>{const x=xs[col-1]+off,p0=dir>0?[x,a]:[x,b],p1=dir>0?[x,b]:[x,a];out.push({array:`column_${col}`,dose:d,sweep:i+1,p0,p1,n0:nozzleXY(...p0,c),n1:nozzleXY(...p1,c),...t});dir*=-1})})}return out}
+function validate(c){const E=[],W=[],O=ofs(c);if(!(c.dose_rate_Gy_per_s>0))E.push("Dose rate must be >0.");if(O.length!==c.sweeps_per_array)E.push(`Track-offset count (${O.length}) must equal sweeps (${c.sweeps_per_array}).`);const z=headZ(c),ry=refY(c),rx=refX(c);if(z<c.machine_z_min_mm||z>c.machine_z_max_mm)E.push(`Actual dry-run Z ${z.toFixed(3)} outside machine Z limits.`);if(ry<c.machine_y_min_mm||ry>c.machine_y_max_mm)E.push(`Initial/return Y ${ry.toFixed(3)} outside machine Y limits.`);if(rx<c.machine_x_min_mm||rx>c.machine_x_max_mm)E.push(`Initial/return X ${rx.toFixed(3)} outside machine X limits.`);["horizontal","vertical"].forEach(o=>plan(c,o).forEach(m=>{[m.n0,m.n1].forEach(([x,y])=>{if(x<c.machine_x_min_mm||x>c.machine_x_max_mm)E.push(`${o}: X ${x.toFixed(3)} outside limits`);if(y<c.machine_y_min_mm||y>c.machine_y_max_mm)E.push(`${o}: Y ${y.toFixed(3)} outside limits`)});if(m.v>c.max_raster_speed_mm_s)E.push(`${o} ${m.array}: raster ${m.v.toFixed(2)} mm/s exceeds max ${c.max_raster_speed_mm_s}`)}));if(c.dry_run_use_source_reference_geometry)W.push("Proxy mode ON: source reference Y/Z directly drive head motion.");if(!c.source_geometry_validated)W.push("Source geometry is not validated (appropriate for dry-run testing).");if(c.source_reference_y_machine_mm===c.machine_y_max_mm)W.push("Source reference Y equals machine Y max; verify physical clearance.");return{E:[...new Set(E)],W:[...new Set(W)]}}
+function gcode(c,o){const V=validate(c);if(V.E.length)throw Error(V.E.join("\n"));const P=plan(c,o);if(!P.length)throw Error("No non-zero trajectories.");const z=headZ(c),lines=["; RADAR ARTISAN DRY RUN v1.3",`; Orientation: ${o}`,`; Proxy source-reference mode: ${c.dry_run_use_source_reference_geometry}`,`; ACTUAL raster/head Z: ${z.toFixed(3)} mm`, `; ACTUAL initial/return Y: ${refY(c).toFixed(3)} mm`,"G21","G90","M104 S0","M140 S0","M107","G28",`G1 Z${z.toFixed(3)} F${c.z_feed_mm_min.toFixed(0)} ; configured raster/reference Z`,`G1 X${refX(c).toFixed(3)} Y${refY(c).toFixed(3)} F${c.position_feed_mm_min.toFixed(0)} ; configured source-reference start`,""];let cur=null,prev=null;P.forEach((m,i)=>{const na=m.array!==cur;if(na){cur=m.array;lines.push("",`; ===== ${m.array}: ${m.dose.toFixed(3)} Gy =====`)}let F,label;if(i===0){F=c.position_feed_mm_min;label="initial move to raster"}else if(na){F=c.array_reposition_feed_mm_min;label="reposition to next array"}else{F=c.interpass_feed_mm_min;label="slow inter-pass index"}const same=prev&&Math.abs(prev[0]-m.n0[0])<1e-9&&Math.abs(prev[1]-m.n0[1])<1e-9;if(!same)lines.push(`G1 X${m.n0[0].toFixed(3)} Y${m.n0[1].toFixed(3)} F${F.toFixed(2)} ; ${label}`);lines.push(`G1 X${m.n1[0].toFixed(3)} Y${m.n1[1].toFixed(3)} F${m.F.toFixed(2)} ; sweep ${m.sweep}, nominal ${m.per.toFixed(4)} s`);prev=m.n1});if(c.dry_run_return_to_source_reference){lines.push("",`G1 X${refX(c).toFixed(3)} Y${refY(c).toFixed(3)} F${c.position_feed_mm_min.toFixed(0)} ; return to configured source reference`,`G1 Z${z.toFixed(3)} F${c.z_feed_mm_min.toFixed(0)} ; configured reference Z`)}else{lines.push("",`G1 Z${c.park_z_mm.toFixed(3)} F${c.z_feed_mm_min.toFixed(0)} ; legacy park Z`,`G1 X${c.plate_center_x_machine_mm.toFixed(3)} Y${c.plate_center_y_machine_mm.toFixed(3)} F${c.position_feed_mm_min.toFixed(0)} ; park`)}lines.push("M400","");return lines.join("\n")}
+function csv(c,o){const P=plan(c,o),H=["orientation","array","dose_Gy","sweep","source_start_plate_x_mm","source_start_plate_y_mm","source_stop_plate_x_mm","source_stop_plate_y_mm","nozzle_start_x_machine_mm","nozzle_start_y_machine_mm","nozzle_stop_x_machine_mm","nozzle_stop_y_machine_mm","nominal_sweep_time_s","feed_mm_min","feed_mm_s","actual_dry_run_z_mm","actual_initial_return_y_mm","source_reference_proxy_mode"];const R=[H.join(",")];P.forEach(m=>R.push([o,m.array,m.dose,m.sweep,m.p0[0],m.p0[1],m.p1[0],m.p1[1],m.n0[0],m.n0[1],m.n1[0],m.n1[1],m.per,m.F,m.v,headZ(c),refY(c),c.dry_run_use_source_reference_geometry].join(",")));return R.join("\n")+"\n"}
+function calText(c){const v=x=>String(x);return `# RADAR calibration v1.3
+reference_date = ${c.reference_date}
+dose_rate_cGy_per_s = ${v(c.dose_rate_cGy_per_s)}
+dose_rate_Gy_per_s = ${v(c.dose_rate_Gy_per_s)}
+dose_rate_status = ${c.dose_rate_status}
+decay_correction_applied = ${c.decay_correction_applied}
+
+row_A_dose_Gy = ${v(c.row_A_dose_Gy)}
+row_B_dose_Gy = ${v(c.row_B_dose_Gy)}
+row_C_dose_Gy = ${v(c.row_C_dose_Gy)}
+row_D_dose_Gy = ${v(c.row_D_dose_Gy)}
+row_E_dose_Gy = ${v(c.row_E_dose_Gy)}
+row_F_dose_Gy = ${v(c.row_F_dose_Gy)}
+
+column_2_dose_Gy = ${v(c.column_2_dose_Gy)}
+column_3_dose_Gy = ${v(c.column_3_dose_Gy)}
+column_4_dose_Gy = ${v(c.column_4_dose_Gy)}
+column_5_dose_Gy = ${v(c.column_5_dose_Gy)}
+column_6_dose_Gy = ${v(c.column_6_dose_Gy)}
+column_7_dose_Gy = ${v(c.column_7_dose_Gy)}
+
+sweeps_per_array = ${c.sweeps_per_array}
+raster_track_offsets_mm = ${c.raster_track_offsets_mm}
+
+plate_rows = ${c.plate_rows}
+plate_columns = ${c.plate_columns}
+well_pitch_x_mm = ${v(c.well_pitch_x_mm)}
+well_pitch_y_mm = ${v(c.well_pitch_y_mm)}
+well_bottom_diameter_mm = ${v(c.well_bottom_diameter_mm)}
+scan_overtravel_mm = ${v(c.scan_overtravel_mm)}
+
+plate_center_x_machine_mm = ${v(c.plate_center_x_machine_mm)}
+plate_center_y_machine_mm = ${v(c.plate_center_y_machine_mm)}
+cell_plane_height_above_bed_mm = ${v(c.cell_plane_height_above_bed_mm)}
+
+source_x_offset_mm = ${v(c.source_x_offset_mm)}
+source_reference_y_machine_mm = ${v(c.source_reference_y_machine_mm)}
+source_end_height_above_bed_mm = ${v(c.source_end_height_above_bed_mm)}
+source_geometry_validated = ${c.source_geometry_validated}
+
+dry_run_use_source_reference_geometry = ${c.dry_run_use_source_reference_geometry}
+dry_run_nozzle_z_mm = ${v(c.dry_run_nozzle_z_mm)}
+dry_run_return_to_source_reference = ${c.dry_run_return_to_source_reference}
+park_z_mm = ${v(c.park_z_mm)}
+
+position_feed_mm_min = ${v(c.position_feed_mm_min)}
+interpass_feed_mm_min = ${v(c.interpass_feed_mm_min)}
+array_reposition_feed_mm_min = ${v(c.array_reposition_feed_mm_min)}
+z_feed_mm_min = ${v(c.z_feed_mm_min)}
+
+machine_x_min_mm = ${v(c.machine_x_min_mm)}
+machine_x_max_mm = ${v(c.machine_x_max_mm)}
+machine_y_min_mm = ${v(c.machine_y_min_mm)}
+machine_y_max_mm = ${v(c.machine_y_max_mm)}
+machine_z_min_mm = ${v(c.machine_z_min_mm)}
+machine_z_max_mm = ${v(c.machine_z_max_mm)}
+max_raster_speed_mm_s = ${v(c.max_raster_speed_mm_s)}
+
+generate_horizontal = ${c.generate_horizontal}
+generate_vertical = ${c.generate_vertical}
+`}
+function parse(text){const o={...D};text.split(/\r?\n/).forEach(raw=>{let l=raw.trim();if(!l||l.startsWith("#")||!l.includes("="))return;if(l.includes("#"))l=l.split("#")[0].trim();const a=l.split("="),k=a.shift().trim(),val=a.join("=").trim();if(!(k in o))return;if(typeof D[k]==="boolean")o[k]=val.toLowerCase()==="true";else if(typeof D[k]==="number")o[k]=Number(val);else o[k]=val});return o}
+function save(name,text,type="text/plain"){const b=new Blob([text],{type}),u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+function render(){const c=get(),V=validate(c),s=$("status");if(V.E.length){s.className="status bad";s.textContent="ERRORS\n• "+V.E.join("\n• ")+(V.W.length?"\n\nWARNINGS\n• "+V.W.join("\n• "):"")}else{s.className=V.W.length?"status warn":"status ok";s.textContent=V.W.length?"VALIDATION PASSED WITH WARNINGS\n• "+V.W.join("\n• "):"Validation passed."}const [h0,h1]=limits(c,"horizontal"),[v0,v1]=limits(c,"vertical");$("derived").innerHTML=`<table><tr><th>Actual commanded quantity</th><th>Value</th></tr><tr><td><strong class="emph">Initial/return Y</strong></td><td><strong class="emph">${refY(c).toFixed(3)} mm</strong></td></tr><tr><td><strong class="emph">Raster/head Z</strong></td><td><strong class="emph">${headZ(c).toFixed(3)} mm</strong></td></tr><tr><td>Initial/return X</td><td>${refX(c).toFixed(3)} mm</td></tr><tr><td>Horizontal path</td><td>${h0.toFixed(3)} → ${h1.toFixed(3)} mm plate-space</td></tr><tr><td>Vertical path</td><td>${v0.toFixed(3)} → ${v1.toFixed(3)} mm plate-space</td></tr><tr><td>Inter-pass speed</td><td>${(c.interpass_feed_mm_min/60).toFixed(2)} mm/s</td></tr></table>`;timingTable();return V}
+function timingTable(){const c=get(),[h0,h1]=limits(c,"horizontal"),[v0,v1]=limits(c,"vertical"),ds=[...new Set([...rxRows(c).map(x=>x[1]),...rxCols(c).map(x=>x[1])])].sort((a,b)=>a-b);let h="<table><tr><th>Dose</th><th>Total nominal</th><th>H speed</th><th>V speed</th></tr>";ds.forEach(d=>{if(!(d>0))return;const H=timing(d,c,h1-h0),V=timing(d,c,v1-v0);h+=`<tr><td>${d} Gy</td><td>${H.total.toFixed(3)} s</td><td>${H.v.toFixed(2)} mm/s</td><td>${V.v.toFixed(2)} mm/s</td></tr>`});$("timing").innerHTML=h+"</table>"}
+function preview(o){const c=get(),S=$("svg"),NS="http://www.w3.org/2000/svg";while(S.firstChild)S.removeChild(S.firstChild);const W=760,H=500,p=50,xs=centers(c.plate_columns,c.well_pitch_x_mm),ys=centers(c.plate_rows,c.well_pitch_y_mm),[ha,hb]=limits(c,"horizontal"),[va,vb]=limits(c,"vertical"),minX=Math.min(ha,...xs)-10,maxX=Math.max(hb,...xs)+10,minY=Math.min(va,...ys)-10,maxY=Math.max(vb,...ys)+10,sx=x=>p+(x-minX)/(maxX-minX)*(W-2*p),sy=y=>H-p-(y-minY)/(maxY-minY)*(H-2*p);const defs=document.createElementNS(NS,"defs"),m=document.createElementNS(NS,"marker"),pa=document.createElementNS(NS,"path");m.setAttribute("id","arr");m.setAttribute("markerWidth","8");m.setAttribute("markerHeight","8");m.setAttribute("refX","7");m.setAttribute("refY","3");m.setAttribute("orient","auto");pa.setAttribute("d","M0,0 L0,6 L8,3 z");pa.setAttribute("fill","#222");m.appendChild(pa);defs.appendChild(m);S.appendChild(defs);ys.forEach(y=>xs.forEach(x=>{const q=document.createElementNS(NS,"circle");q.setAttribute("cx",sx(x));q.setAttribute("cy",sy(y));q.setAttribute("r",Math.abs(sx(c.well_bottom_diameter_mm/2)-sx(0)));q.setAttribute("fill","none");q.setAttribute("stroke","#7a8491");S.appendChild(q)}));plan(c,o).forEach(a=>{const l=document.createElementNS(NS,"line");l.setAttribute("x1",sx(a.p0[0]));l.setAttribute("y1",sy(a.p0[1]));l.setAttribute("x2",sx(a.p1[0]));l.setAttribute("y2",sy(a.p1[1]));l.setAttribute("stroke","#222");l.setAttribute("stroke-width","2");l.setAttribute("marker-end","url(#arr)");S.appendChild(l)});const t=document.createElementNS(NS,"text");t.setAttribute("x","15");t.setAttribute("y","25");t.setAttribute("font-size","15");t.setAttribute("font-weight","700");t.textContent=`${o} raster | actual Z ${headZ(c).toFixed(1)} mm | start/return Y ${refY(c).toFixed(1)} mm`;S.appendChild(t)}
+function exportSafe(fn){const V=render();if(V.E.length){alert("Fix validation errors first.");return}try{fn()}catch(e){alert(e.message)}}
+document.querySelectorAll("input").forEach(e=>{if(e.id==="fileIn")return;e.addEventListener("input",render);e.addEventListener("change",render)});
+$("reset").onclick=()=>setForm(D);$("validate").onclick=render;
+$("fileIn").onchange=async e=>{const f=e.target.files?.[0];if(!f)return;setForm(parse(await f.text()));e.target.value=""};
+$("saveCal").onclick=()=>save("RADAR_calibration.txt",calText(get()));
+$("gH").onclick=()=>exportSafe(()=>save("RADAR_Artisan_HORIZONTAL_dryrun.gcode",gcode(get(),"horizontal")));
+$("gV").onclick=()=>exportSafe(()=>save("RADAR_Artisan_VERTICAL_dryrun.gcode",gcode(get(),"vertical")));
+$("csvH").onclick=()=>exportSafe(()=>save("horizontal_trajectory_plan.csv",csv(get(),"horizontal"),"text/csv"));
+$("csvV").onclick=()=>exportSafe(()=>save("vertical_trajectory_plan.csv",csv(get(),"vertical"),"text/csv"));
+$("showH").onclick=()=>exportSafe(()=>{$("code").value=gcode(get(),"horizontal")});
+$("showV").onclick=()=>exportSafe(()=>{$("code").value=gcode(get(),"vertical")});
+$("prevH").onclick=()=>preview("horizontal");$("prevV").onclick=()=>preview("vertical");
+setForm(D);preview("horizontal");
+})();
+</script>
+</body></html>

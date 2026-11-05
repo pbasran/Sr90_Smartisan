@@ -1,0 +1,107 @@
+# =====================================================================
+# RADAR / SNAPMAKER ARTISAN CALIBRATION AND PROGRAMMING FILE
+# v1.3
+# =====================================================================
+
+# A. SOURCE DOSIMETRY
+reference_date = 2026-09-23
+dose_rate_cGy_per_s = 21.23
+dose_rate_Gy_per_s = 0.2123
+dose_rate_status = provisional_Rahbaran_2025_value
+decay_correction_applied = false
+
+# B. PRESCRIBED DOSES
+row_A_dose_Gy = 0
+row_B_dose_Gy = 1
+row_C_dose_Gy = 2
+row_D_dose_Gy = 3
+row_E_dose_Gy = 5
+row_F_dose_Gy = 8
+
+column_2_dose_Gy = 0
+column_3_dose_Gy = 1
+column_4_dose_Gy = 2
+column_5_dose_Gy = 3
+column_6_dose_Gy = 5
+column_7_dose_Gy = 8
+
+sweeps_per_array = 4
+raster_track_offsets_mm = -4.5,-1.5,1.5,4.5
+
+# C. 48-WELL PLATE GEOMETRY
+plate_rows = 6
+plate_columns = 8
+well_pitch_x_mm = 13.08
+well_pitch_y_mm = 13.08
+well_bottom_diameter_mm = 11.05
+scan_overtravel_mm = 4.10
+
+# D. PLATE REGISTRATION ON THE ARTISAN
+#
+# Machine X/Y corresponding to the geometric center of the mounted plate.
+plate_center_x_machine_mm = 175.0
+plate_center_y_machine_mm = 200.0
+
+# Recorded for future live-source geometry; not used to infer a rigid mount.
+cell_plane_height_above_bed_mm = 0.0
+
+# E. SOURCE REFERENCE GEOMETRY
+#
+# Current provisional source reference:
+# - X lies on the printer-head centerline (zero X offset)
+# - Y is at the far end of the nominal Y range
+# - active end is approximately 28 cm above the bed
+source_x_offset_mm = 0.0
+source_reference_y_machine_mm = 400.0
+source_end_height_above_bed_mm = 280.0
+source_geometry_validated = false
+
+# F. DRY-RUN COORDINATE MODE
+#
+# TRUE (current default):
+#   The source-reference Y and Z values are used DIRECTLY as dry-run
+#   machine motion coordinates:
+#
+#     initial/return Y = source_reference_y_machine_mm
+#     raster Z        = source_end_height_above_bed_mm
+#
+#   This is a PROXY GEOMETRY TEST. It makes changes to source Y/Z visibly
+#   change machine motion, but it is not yet a physical source-to-head mount
+#   transformation.
+#
+# FALSE:
+#   Use the legacy dry_run_nozzle_z_mm and plate-centered positioning only.
+dry_run_use_source_reference_geometry = true
+
+# Legacy/fallback dry-run Z when the option above is false.
+dry_run_nozzle_z_mm = 50.0
+
+# If true, return to source reference Y/Z after each completed program.
+dry_run_return_to_source_reference = true
+
+# G. ARTISAN MOTION
+#
+# Raster sweep speeds are calculated from dose, dose rate, path length,
+# and number of sweeps.
+#
+# These values control NON-DOSE repositioning only.
+position_feed_mm_min = 6000
+interpass_feed_mm_min = 600
+array_reposition_feed_mm_min = 1200
+z_feed_mm_min = 1200
+
+# Legacy/fallback park Z when source-reference mode is false.
+park_z_mm = 80.0
+
+# H. MACHINE LIMITS
+machine_x_min_mm = 0
+machine_x_max_mm = 350
+machine_y_min_mm = 0
+machine_y_max_mm = 400
+machine_z_min_mm = 0
+machine_z_max_mm = 400
+
+max_raster_speed_mm_s = 120
+
+generate_horizontal = true
+generate_vertical = true
