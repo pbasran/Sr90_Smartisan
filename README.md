@@ -4,6 +4,10 @@ Local, browser-based GUI that generates Snapmaker Artisan G-code and trajectory 
 
 Release 1.0.0 is the RADAR Artisan Control v1.3 GUI.
 
+## [▶ Launch the GUI](https://pbasran.github.io/Sr90_Smartisan/)
+
+Runs entirely in your browser (hosted with GitHub Pages). Nothing is uploaded; all calculations and exports happen locally. To run it offline, download `index.html` and open it.
+
 ## Use
 
 1. Open `index.html` in Safari, Chrome or Firefox. It is a single file and needs no server or network.
