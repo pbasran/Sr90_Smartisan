@@ -1,3 +1,5 @@
+<p align="left"><a href="https://www.vaiderlab.org"><img src="assets/vaiderlab-logo.png" alt="VAIDER Lab: Veterinary AI in Diagnostic Imaging and Radiotherapy" width="200"></a></p>
+
 # Sr90_Smartisan
 
 Local, browser-based GUI that generates Snapmaker Artisan G-code and trajectory plans for raster irradiation of a 48-well plate with the RADAR Sr-90/Y-90 source.
